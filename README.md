@@ -7,13 +7,13 @@
 [![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![SQL](https://img.shields.io/badge/SQL-SQLite-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 
-**[Explore the interactive dashboard](https://cdcfoodborneoutbreakseda.streamlit.app/)** · **[Review validated notebooks](https://github.com/hyejeong0617/foodborne_outbreaks_eda/actions/runs/42020479803)** · **[View the data source](https://www.kaggle.com/datasets/cdc/foodborne-diseases)**
+**[Explore the interactive dashboard](https://cdcfoodborneoutbreakseda.streamlit.app/)** · **[Notebook validation workflow](https://github.com/hyejeong0617/foodborne_outbreaks_eda/actions/workflows/validate_outbreak_notebooks.yml)** · **[View the data source](https://www.kaggle.com/datasets/cdc/foodborne-diseases)**
 
 ## At a glance
 
 **Research question:** What changes when foodborne disease surveillance is viewed through *outbreak frequency*, *illness burden*, and *reported clinical severity* rather than any single ranking?
 
-This project analyses **18,839 distinct outbreak records** in the available CDC FDOSS-derived dataset (1998–2015). It combines pandas-based cleaning, domain-informed grouping of free-text food/pathogen labels, exploratory analysis, SQLite queries, and a four-section Streamlit data story.
+This project analyses **18,839 distinct source records** in the available CDC FDOSS-derived dataset (1998–2015). It combines pandas-based cleaning, domain-informed grouping of free-text food/pathogen labels, exploratory analysis, SQLite queries, and a four-section Streamlit data story.
 
 The goal is not to predict individual illness or assign causal risk. It is to show how careful data preparation, denominator selection, and appropriate visualisation affect the interpretation of public-health surveillance patterns.
 
@@ -21,9 +21,9 @@ The goal is not to predict individual illness or assign causal risk. It is to sh
 |---|---|
 | Data integrity | Source-record reconciliation; explicit handling of unknown categories and missing clinical outcomes |
 | Scientific analysis | Temporal trends, pathogen burden, food–pathogen associations, and differences across outbreak settings |
-| SQL | Aggregation, joins, conditional logic, and window functions in a separate analytical notebook |
+| SQL | SQLite aggregation, multi-column grouping, and outcome-specific ratio calculations (Q1–Q12) |
 | Communication | A focused, interactive Streamlit dashboard with accessible light styling and contextual interpretation |
-| Reproducibility | GitHub Actions successfully validates the canonical dataset and executes NB3 and NB4 |
+| Reproducibility | Local NB1→NB2 reconstruction matched the canonical dataset across 18,839 records and 12 columns; NB3/NB4 were also re-executed |
 
 ## Explore the dashboard
 
@@ -49,9 +49,9 @@ Rather than crowding each view with every analysis, the dashboard foregrounds on
 
 All rankings are recalculated from the selected data range. The dashboard deliberately avoids fixed historical percentages that can become misleading when definitions or denominators change.
 
-## Data integrity: 2026-11-05 correction
+## Data integrity
 
-The current canonical file, `data/cleaned_data_grouped.csv`, reflects the latest source-record audit. **Do not use the older 18,828-row figure or treat unreported outcomes as zero.**
+The canonical dataset, `data/cleaned_data_grouped.csv`, contains **18,839 distinct source records** across **12 columns**. Categorical unknowns and missing clinical outcomes are retained explicitly so that descriptive analyses do not treat unreported outcomes as observed zeros.
 
 | Canonical-data check | Verified value |
 |---|---:|
@@ -69,7 +69,7 @@ Other limitations include unknown/ambiguous food vehicles, surveillance underrep
 1. **Audit and cleaning** — inspect source records, duplicates, missing values, and column types. Preserve distinctions between *unknown*, *missing*, and observed zero.
 2. **Entity normalisation** — use RapidFuzz and domain-informed manual mappings to consolidate free-text food and pathogen labels; extract a primary venue label for comparisons. Grouping mixed dishes is an analytical convention, **not confirmation of a contaminated ingredient**.
 3. **Exploratory analysis** — examine event counts, disease burden, category rankings, seasonality, and setting-level outcomes in `NB3_EDA.ipynb`.
-4. **SQL analysis** — use SQLite for aggregation, derived indicators, joins, conditional categories, and window-function analyses in `NB4_SQL_Analysis.ipynb`.
+4. **SQL analysis** — use SQLite for annual and monthly outbreak counts, geographic and setting distributions, food/pathogen frequencies, illness and hospitalization burden, outcome-specific clinical ratios, and food–pathogen combinations (Q1–Q12) in `NB4_SQL_Analysis.ipynb`.
 5. **Communication** — implement the distilled analysis as a four-section, year-filtered Streamlit data story in `dashboard.py`.
 
 ### Repository map
@@ -78,25 +78,24 @@ Other limitations include unknown/ambiguous food vehicles, surveillance underrep
 |---|---|
 | [`data/outbreaks.csv`](data/outbreaks.csv) | CDC-derived raw source |
 | [`data/cleaned_data_grouped.csv`](data/cleaned_data_grouped.csv) | Current canonical input to dashboard and validated notebooks |
-| [`NB1_Data_Cleaning.ipynb`](NB1_Data_Cleaning.ipynb) | Original cleaning process / historical notebook |
-| [`NB2_Entity_Normalisation.ipynb`](NB2_Entity_Normalisation.ipynb) | Original grouping process / historical notebook |
+| [`NB1_Data_Cleaning.ipynb`](NB1_Data_Cleaning.ipynb) | Data cleaning from original source records; preserves missing clinical outcomes |
+| [`NB2_Entity_Normalisation.ipynb`](NB2_Entity_Normalisation.ipynb) | Food, pathogen, and location grouping; local reconstruction checked against canonical data |
 | [`NB3_EDA.ipynb`](NB3_EDA.ipynb) | Current EDA notebook (validated execution) |
-| [`NB4_SQL_Analysis.ipynb`](NB4_SQL_Analysis.ipynb) | Current SQL notebook (validated execution) |
+| [`NB4_SQL_Analysis.ipynb`](NB4_SQL_Analysis.ipynb) | SQL analysis Q1–Q12 (re-executed locally) |
 | [`dashboard.py`](dashboard.py) | Final four-section Streamlit dashboard |
 | [`.streamlit/config.toml`](.streamlit/config.toml) | Light theme |
 | [`validate_outbreak_notebooks.yml`](.github/workflows/validate_outbreak_notebooks.yml) | CI dataset assertions and notebook execution |
 
-**Version note:** NB1/NB2 retain historical descriptions/output counts from an earlier cleaning pipeline. The authoritative analysis input is now `data/cleaned_data_grouped.csv`; NB1/NB2 are **not claimed to have been rerun and independently reconciled end-to-end** against the corrected dataset. The 2026-11-05 automated validation specifically covers the canonical file plus NB3 and NB4.
-
 ## Reproducibility
 
-On **2026-11-05**, manually triggered [GitHub Actions run #42020479803](https://github.com/hyejeong0617/foodborne_outbreaks_eda/actions/runs/42020479803) completed successfully on `main` at commit [`fd52ccf`](https://github.com/hyejeong0617/foodborne_outbreaks_eda/commit/fd52ccfe4c3aa1fc949cc363361e03562aabf157):
+The full preprocessing pipeline was checked by re-executing **NB1 (data cleaning)** and **NB2 (entity normalisation)** from the original source CSV in a local validation folder. The regenerated `cleaned_data_grouped.csv` matched the canonical file in **all 18,839 records and 12 columns**, including the missing clinical outcomes and food, pathogen, and location groupings.
 
-- Asserted **18,839 rows**, **3,560** missing hospitalization outcomes, and **3,538** missing fatality outcomes.
-- Successfully executed **NB3 (EDA)** and **NB4 (SQL)** using Python 3.11.
-- Uploaded the executed notebook files as an Actions artifact.
+- **NB1 → NB2:** local reconstruction matched the canonical CSV at the cell-value level.
+- **NB3 (EDA):** re-executed against the canonical dataset; numerical summaries were reviewed and updated to match calculated outputs.
+- **NB4 (SQL):** re-executed against the canonical dataset; the final notebook includes **Q1–Q12** and their supporting visualisations and summary.
+- **GitHub Actions:** the [notebook validation workflow](.github/workflows/validate_outbreak_notebooks.yml) checks core dataset assertions and executes NB3 and NB4. This workflow does not itself perform the NB1→NB2 reconstruction comparison.
 
-This verifies that those notebooks executed successfully against that dataset and commit. It does **not** validate every scientific interpretation, all historical preprocessing notebooks, or interactive browser behaviour. The current dashboard design was updated subsequently and was not part of that notebook workflow.
+These checks support reproducibility in the tested local environment; they do not establish cross-environment equivalence, validate every scientific interpretation, or test all deployed dashboard interactions.
 
 ### Run locally
 
@@ -107,7 +106,7 @@ python -m pip install -r requirements.txt
 streamlit run dashboard.py
 ```
 
-For notebook validation, see [the GitHub Actions workflow](.github/workflows/validate_outbreak_notebooks.yml). Results are version-specific; rerun it after changing the underlying data or notebooks.
+For automated notebook execution, see [the GitHub Actions workflow](.github/workflows/validate_outbreak_notebooks.yml). Run the workflow again after changing data or notebooks; a successful run validates execution and dataset assertions, not the scientific interpretation of every finding.
 
 ## Tools and contributions
 
